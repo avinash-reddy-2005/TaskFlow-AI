@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Layers, LogIn } from 'lucide-react';
+import { LogIn } from 'lucide-react';
+import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../services/api';
 
 export const LoginPage = () => {
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -42,12 +43,28 @@ export const LoginPage = () => {
     }
   };
 
+  const handleGoogleSuccess = async (credentialResponse) => {
+    setError('');
+    try {
+      const { isNewUser } = await loginWithGoogle(credentialResponse.credential);
+      if (!isNewUser) {
+        toast.success('Signed in with Google!');
+      }
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Google sign-in failed.'));
+    }
+  };
+
   return (
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-header">
-          <span className="brand-icon" style={{ width: 42, height: 42 }}>
-            <Layers size={22} />
+          <span className="brand-icon" style={{ width: 46, height: 46, margin: '0 auto' }}>
+            <img
+              src="https://i.pinimg.com/1200x/a4/d0/62/a4d06255a42465b02f83285b54527f12.jpg"
+              alt="TaskFlow AI Logo"
+            />
           </span>
           <h1>Sign in to TaskFlow AI</h1>
           <p>Manage tasks, track productivity, and plan smarter with Groq AI.</p>
@@ -77,9 +94,17 @@ export const LoginPage = () => {
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="login-password">
-              Password
-            </label>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <label className="form-label" htmlFor="login-password">
+                Password
+              </label>
+              <Link
+                to="/forgot-password"
+                style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)', fontWeight: 600 }}
+              >
+                Forgot password?
+              </Link>
+            </div>
             <input
               id="login-password"
               type="password"
@@ -97,6 +122,19 @@ export const LoginPage = () => {
             <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
           </button>
         </form>
+
+        <div className="auth-divider">or continue with</div>
+
+        <div className="google-btn-wrapper">
+          <GoogleLogin
+            onSuccess={handleGoogleSuccess}
+            onError={() => setError('Google sign-in was cancelled or failed.')}
+            text="signin_with"
+            shape="pill"
+            theme="outline"
+            width="340"
+          />
+        </div>
 
         <p style={{ textAlign: 'center', margin: '20px 0 0', fontSize: '0.88rem', color: 'var(--color-text-secondary)' }}>
           Don&apos;t have an account?{' '}

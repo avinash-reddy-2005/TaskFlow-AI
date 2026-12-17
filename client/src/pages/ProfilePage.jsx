@@ -1,23 +1,22 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Mail, Calendar, LogOut, ShieldCheck } from 'lucide-react';
+import { User, Mail, Calendar, LogOut, ShieldCheck, KeyRound } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { aiService } from '../services/aiService';
+import { authService } from '../services/authService';
+import { getApiErrorMessage } from '../services/api';
 import { formatDate, getInitials } from '../utils/formatters';
 
 export const ProfilePage = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
-  const [aiStatus, setAiStatus] = useState(null);
 
-  useEffect(() => {
-    aiService
-      .getStatus()
-      .then(setAiStatus)
-      .catch(() => setAiStatus(null));
-  }, []);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwdError, setPwdError] = useState('');
+  const [savingPwd, setSavingPwd] = useState(false);
 
   const handleLogout = async () => {
     await logout();
@@ -25,8 +24,47 @@ export const ProfilePage = () => {
     navigate('/login');
   };
 
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setPwdError('');
+
+    if (user?.hasPassword && !currentPassword) {
+      setPwdError('Please enter your current password.');
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPwdError('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwdError('New passwords do not match.');
+      return;
+    }
+
+    setSavingPwd(true);
+    try {
+      await authService.setPassword({
+        currentPassword: user?.hasPassword ? currentPassword : undefined,
+        newPassword,
+      });
+      await refreshUser();
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      toast.success(
+        user?.hasPassword
+          ? 'Password updated successfully!'
+          : 'Password created! You can now sign in with email & password too.'
+      );
+    } catch (err) {
+      setPwdError(getApiErrorMessage(err, 'Failed to update password.'));
+    } finally {
+      setSavingPwd(false);
+    }
+  };
+
   return (
-    <div style={{ maxWidth: 680, display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div style={{ maxWidth: 680, display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
         <div
           className="user-avatar"
@@ -65,18 +103,96 @@ export const ProfilePage = () => {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <ShieldCheck size={16} color="var(--color-success)" />
-            <span style={{ color: 'var(--color-text-muted)', width: 130 }}>Session Auth</span>
-            <span>HTTP-only JWT Cookie + CSRF Protection</span>
+            <span style={{ color: 'var(--color-text-muted)', width: 130 }}>Account Status</span>
+            <span>Verified &amp; Protected</span>
           </div>
-          {aiStatus && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span style={{ color: 'var(--color-text-muted)', width: 156 }}>AI Integration</span>
-              <span className={`badge ${aiStatus.isMock ? 'badge-mock' : 'badge-groq'}`}>
-                {aiStatus.provider} ({aiStatus.model})
-              </span>
+        </div>
+      </div>
+
+      {/* Password Setup / Update Card */}
+      <div className="card">
+        <div className="card-header">
+          <div>
+            <h3 className="card-title">
+              {user?.hasPassword ? 'Change Password' : 'Set Account Password'}
+            </h3>
+            <p className="card-subtitle">
+              {user?.hasPassword
+                ? 'Update your existing sign-in password.'
+                : 'You signed in with Google. Create a password if you also want to log in with email & password.'}
+            </p>
+          </div>
+        </div>
+
+        {pwdError && (
+          <div className="alert-error" role="alert">
+            {pwdError}
+          </div>
+        )}
+
+        <form onSubmit={handlePasswordSubmit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {user?.hasPassword && (
+            <div className="form-group">
+              <label className="form-label" htmlFor="current-password">
+                Current Password
+              </label>
+              <input
+                id="current-password"
+                type="password"
+                className="input"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Enter current password"
+                autoComplete="current-password"
+              />
             </div>
           )}
-        </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label" htmlFor="new-password">
+                New Password
+              </label>
+              <input
+                id="new-password"
+                type="password"
+                className="input"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Minimum 6 characters"
+                autoComplete="new-password"
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="confirm-new-password">
+                Confirm Password
+              </label>
+              <input
+                id="confirm-new-password"
+                type="password"
+                className="input"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter password"
+                autoComplete="new-password"
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+            <button type="submit" className="btn btn-primary" disabled={savingPwd}>
+              <KeyRound size={16} />
+              <span>
+                {savingPwd
+                  ? 'Saving...'
+                  : user?.hasPassword
+                  ? 'Update Password'
+                  : 'Create Password'}
+              </span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

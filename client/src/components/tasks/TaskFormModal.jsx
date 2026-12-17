@@ -4,7 +4,8 @@ import { Modal } from '../common/Modal';
 import { aiService } from '../../services/aiService';
 import { getApiErrorMessage } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
-import { toDateInputValue } from '../../utils/formatters';
+import { toDateInputValue, deriveStatusFromSubtasks } from '../../utils/formatters';
+import { SearchableCategorySelect } from '../categories/SearchableCategorySelect';
 
 export const TaskFormModal = ({
   isOpen,
@@ -64,10 +65,20 @@ export const TaskFormModal = ({
     setAiDraftSubtasks(null);
   }, [isOpen, initialTask]);
 
+  const syncSubtasksState = (updater) => {
+    setSubtasks((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (next.length > 0) {
+        setStatus(deriveStatusFromSubtasks(next));
+      }
+      return next;
+    });
+  };
+
   const handleAddSubtask = () => {
     const trimmed = newSubtaskTitle.trim();
     if (!trimmed) return;
-    setSubtasks((prev) => [...prev, { title: trimmed, completed: false }]);
+    syncSubtasksState((prev) => [...prev, { title: trimmed, completed: false }]);
     setNewSubtaskTitle('');
   };
 
@@ -140,7 +151,7 @@ export const TaskFormModal = ({
       toast.error('Select at least one generated subtask to add.');
       return;
     }
-    setSubtasks((prev) => [...prev, ...selected].slice(0, 50));
+    syncSubtasksState((prev) => [...prev, ...selected].slice(0, 50));
     setAiDraftSubtasks(null);
     toast.success(`Added ${selected.length} AI subtask(s).`);
   };
@@ -259,19 +270,13 @@ export const TaskFormModal = ({
             <label className="form-label" htmlFor="task-category">
               Category
             </label>
-            <select
+            <SearchableCategorySelect
               id="task-category"
-              className="select"
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
-            >
-              <option value="">Uncategorized</option>
-              {categories.map((cat) => (
-                <option key={cat._id} value={cat._id}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+              onChange={setCategory}
+              categories={categories}
+              placeholder="Uncategorized"
+            />
           </div>
 
           <div className="form-group">
@@ -307,12 +312,13 @@ export const TaskFormModal = ({
 
           <div className="form-group">
             <label className="form-label" htmlFor="task-status">
-              Status
+              Status {subtasks.length > 0 && <span style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', fontWeight: 400 }}>(Auto-synced from subtasks)</span>}
             </label>
             <select
               id="task-status"
               className="select"
-              value={status}
+              value={subtasks.length > 0 ? deriveStatusFromSubtasks(subtasks, status) : status}
+              disabled={subtasks.length > 0}
               onChange={(e) => setStatus(e.target.value)}
             >
               <option value="Pending">Pending</option>
@@ -453,7 +459,7 @@ export const TaskFormModal = ({
                       type="checkbox"
                       checked={sub.completed}
                       onChange={(e) =>
-                        setSubtasks((prev) =>
+                        syncSubtasksState((prev) =>
                           prev.map((s, i) => (i === idx ? { ...s, completed: e.target.checked } : s))
                         )
                       }
@@ -466,7 +472,7 @@ export const TaskFormModal = ({
                     type="button"
                     className="icon-btn danger"
                     style={{ width: 28, height: 28 }}
-                    onClick={() => setSubtasks((prev) => prev.filter((_, i) => i !== idx))}
+                    onClick={() => syncSubtasksState((prev) => prev.filter((_, i) => i !== idx))}
                     aria-label="Remove subtask"
                   >
                     <Trash2 size={14} />

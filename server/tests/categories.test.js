@@ -1,6 +1,20 @@
 const { registerAndGetAgent } = require('./helpers');
+const { DEFAULT_CATEGORIES } = require('../constants/defaultCategories');
 
 describe('Categories API (/api/categories)', () => {
+  it('seeds 20 expanded default productivity categories for newly registered users', async () => {
+    const { agent } = await registerAndGetAgent({ email: 'seeded@example.com' });
+
+    const listRes = await agent.get('/api/categories');
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.data.categories.length).toBe(DEFAULT_CATEGORIES.length);
+
+    const names = listRes.body.data.categories.map((c) => c.name);
+    expect(names).toEqual(
+      expect.arrayContaining(['Work', 'Personal', 'Education', 'Development', 'Health & Fitness', 'Other'])
+    );
+  });
+
   it('supports full category CRUD and prevents duplicate names per user', async () => {
     const { agent, csrfToken } = await registerAndGetAgent({ email: 'cat@example.com' });
 
@@ -20,10 +34,10 @@ describe('Categories API (/api/categories)', () => {
       .send({ name: 'engineering', color: '#10b981' });
     expect(dupRes.status).toBe(409);
 
-    // List
+    // List includes defaults + custom
     const listRes = await agent.get('/api/categories');
     expect(listRes.status).toBe(200);
-    expect(listRes.body.data.categories).toHaveLength(1);
+    expect(listRes.body.data.categories).toHaveLength(DEFAULT_CATEGORIES.length + 1);
 
     // Update
     const updateRes = await agent
@@ -46,7 +60,7 @@ describe('Categories API (/api/categories)', () => {
     const catRes = await agent
       .post('/api/categories')
       .set('X-CSRF-Token', csrfToken)
-      .send({ name: 'Design', color: '#8b5cf6' });
+      .send({ name: 'Custom Sprint', color: '#8b5cf6' });
     const categoryId = catRes.body.data.category._id;
 
     const taskRes = await agent
@@ -80,7 +94,7 @@ describe('Categories API (/api/categories)', () => {
     const catAId = catA.body.data.category._id;
 
     const listB = await userB.agent.get('/api/categories');
-    expect(listB.body.data.categories).toHaveLength(0);
+    expect(listB.body.data.categories.some((c) => c.name === 'Private A')).toBe(false);
 
     const editByB = await userB.agent
       .put(`/api/categories/${catAId}`)

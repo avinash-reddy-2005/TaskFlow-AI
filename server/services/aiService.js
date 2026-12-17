@@ -351,10 +351,321 @@ const generateProductivitySuggestions = async ({ taskSnapshot, focus = '' }) => 
   };
 };
 
+const VALID_PRIORITIES = new Set(['Low', 'Medium', 'High']);
+
+const normalizeSuggestedTasks = (rawList) => {
+  if (!Array.isArray(rawList)) return [];
+  return rawList
+    .filter((item) => item && typeof item.title === 'string' && item.title.trim())
+    .slice(0, 6)
+    .map((item) => ({
+      title: item.title.trim().slice(0, 160),
+      description:
+        typeof item.description === 'string' ? item.description.trim().slice(0, 1000) : '',
+      priority: VALID_PRIORITIES.has(item.priority) ? item.priority : 'Medium',
+      categoryName:
+        typeof item.categoryName === 'string' ? item.categoryName.trim().slice(0, 50) : '',
+      subtasks: Array.isArray(item.subtasks)
+        ? item.subtasks
+            .map((sub) =>
+              typeof sub === 'string'
+                ? sub.trim()
+                : typeof sub?.title === 'string'
+                  ? sub.title.trim()
+                  : ''
+            )
+            .filter(Boolean)
+            .slice(0, 10)
+            .map((title) => ({ title: title.slice(0, 200) }))
+        : [],
+    }));
+};
+
+const extractTaskSuggestions = (rawText = '') => {
+  const blockRegex = /```task-suggestions\s*([\s\S]*?)```/i;
+  const match = rawText.match(blockRegex);
+  if (!match) {
+    return {
+      content: rawText.trim(),
+      suggestedTasks: [],
+    };
+  }
+
+  let suggestedTasks = [];
+  try {
+    const parsed = JSON.parse(match[1].trim());
+    suggestedTasks = normalizeSuggestedTasks(
+      Array.isArray(parsed) ? parsed : parsed?.tasks || []
+    );
+  } catch (_err) {
+    suggestedTasks = [];
+  }
+
+  const cleanContent = rawText.replace(blockRegex, '').trim();
+  return {
+    content: cleanContent,
+    suggestedTasks,
+  };
+};
+
+const mockGenerateChatReply = ({ message, taskContext }) => {
+  const lower = message.toLowerCase();
+  const { summary, activeTasks = [], categories = [] } = taskContext || {};
+
+  if (/\b(summar|stats|progress|productivity|status|overview)\b/.test(lower)) {
+    const lines = [
+      `### Productivity Summary`,
+      `- **Total Tasks:** ${summary?.totalTasks ?? 0}`,
+      `- **Completed:** ${summary?.completedTasks ?? 0} (${summary?.completionPercentage ?? 0}%)`,
+      `- **In Progress:** ${summary?.inProgressTasks ?? 0}`,
+      `- **Pending:** ${summary?.pendingTasks ?? 0}`,
+      `- **Overdue:** ${summary?.overdueTasks ?? 0}`,
+    ];
+    if (activeTasks.length > 0) {
+      lines.push('', '#### Active Focus Items');
+      activeTasks.slice(0, 4).forEach((t) => {
+        lines.push(`- **${t.title}** — \`${t.priority}\` priority (${t.status})`);
+      });
+    } else {
+      lines.push('', 'You currently have no active tasks. Create a task or ask me to plan one for you!');
+    }
+    return {
+      content: lines.join('\n'),
+      suggestedTasks: [],
+    };
+  }
+
+  if (/\b(priorit|today|work on|focus|overdue)\b/.test(lower)) {
+    const highTasks = activeTasks.filter((t) => t.priority === 'High');
+    const overdueTasks = activeTasks.filter((t) => t.isOverdue);
+    const lines = ['### Recommended Focus Plan'];
+
+    if (overdueTasks.length > 0) {
+      lines.push('', '**1. Clear Overdue Deadlines First:**');
+      overdueTasks.slice(0, 3).forEach((t) => {
+        lines.push(`- **${t.title}** (was due ${t.deadlineDate})`);
+      });
+    }
+
+    if (highTasks.length > 0) {
+      lines.push('', '**2. High-Priority Tasks:**');
+      highTasks.slice(0, 3).forEach((t) => {
+        lines.push(`- **${t.title}** — *${t.status}*`);
+      });
+    }
+
+    if (overdueTasks.length === 0 && highTasks.length === 0) {
+      if (activeTasks.length > 0) {
+        lines.push('', 'Your queue is under control. Start with:', `- **${activeTasks[0].title}** (${activeTasks[0].status})`);
+      } else {
+        lines.push('', 'You have no pending tasks right now! Ask me to create a new task plan whenever you are ready.');
+      }
+    }
+
+    return {
+      content: lines.join('\n'),
+      suggestedTasks: [],
+    };
+  }
+
+  if (/\b(create|add|plan|break\s*down|prepare|interview|project|roadmap|steps)\b/.test(lower)) {
+    const cleanedSubject = message
+      .replace(/^(please\s+)?(create|add|make|plan|break\s*down)\s+(a\s+)?(task\s+(for|to)\s+)?/i, '')
+      .trim();
+    const subjectTitle = cleanedSubject
+      ? cleanedSubject.charAt(0).toUpperCase() + cleanedSubject.slice(1, 70)
+      : 'Actionable Project Plan';
+
+    const preferredCategory =
+      categories.find((c) => lower.includes(c.toLowerCase())) ||
+      (lower.includes('interview') ? 'Learning' : categories[0] || 'Work');
+
+    const suggestedTasks = [
+      {
+        title: subjectTitle,
+        description: `Structured plan created from your request: "${message.trim()}"`,
+        priority: 'High',
+        categoryName: preferredCategory,
+        subtasks: [
+          { title: 'Define scope, milestones, and target deadline' },
+          { title: 'Gather required resources and reference materials' },
+          { title: 'Execute core deliverable in focused work blocks' },
+          { title: 'Review output, test edge cases, and finalize' },
+        ],
+      },
+    ];
+
+    const content = [
+      `Here is a suggested task plan for **${subjectTitle}**:`,
+      '',
+      '1. Define scope, milestones, and target deadline',
+      '2. Gather required resources and reference materials',
+      '3. Execute core deliverable in focused work blocks',
+      '4. Review output, test edge cases, and finalize',
+      '',
+      'Review the suggested task card below and click **Add to Tasks** to save it.',
+    ].join('\n');
+
+    return { content, suggestedTasks };
+  }
+
+  return {
+    content: [
+      `I am ready to help you manage your **${summary?.totalTasks ?? 0} task(s)** (${summary?.completionPercentage ?? 0}% completed).`,
+      '',
+      'You can ask me to:',
+      '- **Summarize** your current productivity and overdue work',
+      '- **Prioritize** what to work on today',
+      '- **Create or break down** a project into actionable tasks and subtasks',
+    ].join('\n'),
+    suggestedTasks: [],
+  };
+};
+
+const handleGroqError = (error) => {
+  if (error instanceof AppError) {
+    return error;
+  }
+  const status = error?.status || error?.statusCode;
+  if (status === 429) {
+    return new AppError('Groq AI rate limit exceeded. Please try again shortly.', 429);
+  }
+  if (status === 401 || status === 403) {
+    return new AppError('Groq AI authentication failed. Check server API configuration.', 502);
+  }
+  if (error?.name === 'AbortError' || /timeout/i.test(error?.message || '')) {
+    return new AppError('Groq AI request timed out. Please try again.', 504);
+  }
+  return new AppError('Unable to reach Groq AI service right now. Please try again.', 502);
+};
+
+const generateChatReply = async ({ message, history = [], taskContext, onDelta }) => {
+  const status = getAiStatus();
+
+  if (status.isMock) {
+    const mockReply = mockGenerateChatReply({ message, taskContext });
+    if (typeof onDelta === 'function') {
+      const tokens = mockReply.content.split(/(\s+)/);
+      for (const chunk of tokens) {
+        if (chunk) onDelta(chunk);
+      }
+    }
+    return {
+      ...mockReply,
+      meta: status,
+    };
+  }
+
+  const client = createGroqClient();
+
+  const systemPrompt = [
+    'You are TaskFlow AI, a concise, practical productivity and software assistant.',
+    'Use Markdown formatting (headings, bullet lists, bold text, and fenced code blocks with language identifiers when sharing code).',
+    'When answering questions about the user’s workload, base your answer strictly on the provided REAL user task context. Do not invent tasks or numbers.',
+    'If and ONLY if the user asks to create a task, plan a project, or break work down into new tasks, append a JSON block at the VERY END of your response in this exact format:',
+    '```task-suggestions',
+    '[{"title":"Short task title","description":"Clear description","priority":"Low|Medium|High","categoryName":"Optional matching category","subtasks":["Step 1","Step 2"]}]',
+    '```',
+    'Never claim you have already saved tasks to the database; tell the user they can review and add the suggested tasks below.',
+    '',
+    `Current User Task Context: ${JSON.stringify(taskContext || {})}`,
+  ].join('\n');
+
+  // Trim unnecessary history: keep at most the last 10 messages
+  const trimmedHistory = (Array.isArray(history) ? history : [])
+    .slice(-10)
+    .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+    .map((m) => ({
+      role: m.role,
+      content: m.content.slice(0, 3000),
+    }));
+
+  const messages = [
+    { role: 'system', content: systemPrompt },
+    ...trimmedHistory,
+    { role: 'user', content: message.trim() },
+  ];
+
+  try {
+    if (typeof onDelta === 'function') {
+      const stream = await client.chat.completions.create({
+        model: config.groqModel,
+        temperature: 0.4,
+        max_tokens: 1400,
+        stream: true,
+        messages,
+      });
+
+      let fullText = '';
+      let emittedLength = 0;
+      const marker = '```task-suggestions';
+
+      for await (const chunk of stream) {
+        const delta = chunk?.choices?.[0]?.delta?.content || '';
+        if (!delta) continue;
+        fullText += delta;
+
+        const markerIndex = fullText.toLowerCase().indexOf(marker);
+        if (markerIndex !== -1) {
+          if (emittedLength < markerIndex) {
+            onDelta(fullText.slice(emittedLength, markerIndex));
+            emittedLength = markerIndex;
+          }
+          continue;
+        }
+
+        // Hold back a tiny tail if it might be the prefix of ```task-suggestions
+        const safeEnd = Math.max(emittedLength, fullText.length - marker.length);
+        if (safeEnd > emittedLength) {
+          onDelta(fullText.slice(emittedLength, safeEnd));
+          emittedLength = safeEnd;
+        }
+      }
+
+      const markerIndex = fullText.toLowerCase().indexOf(marker);
+      const finalVisibleEnd = markerIndex !== -1 ? markerIndex : fullText.length;
+      if (finalVisibleEnd > emittedLength) {
+        onDelta(fullText.slice(emittedLength, finalVisibleEnd));
+      }
+
+      const extracted = extractTaskSuggestions(fullText);
+      if (!extracted.content && extracted.suggestedTasks.length === 0) {
+        throw new AppError('Groq AI returned an empty chat response', 502);
+      }
+
+      return {
+        ...extracted,
+        meta: status,
+      };
+    }
+
+    const completion = await client.chat.completions.create({
+      model: config.groqModel,
+      temperature: 0.4,
+      max_tokens: 1400,
+      messages,
+    });
+
+    const rawContent = completion?.choices?.[0]?.message?.content;
+    if (!rawContent || !rawContent.trim()) {
+      throw new AppError('Groq AI returned an empty chat response', 502);
+    }
+
+    const extracted = extractTaskSuggestions(rawContent);
+    return {
+      ...extracted,
+      meta: status,
+    };
+  } catch (error) {
+    throw handleGroqError(error);
+  }
+};
+
 module.exports = {
   getAiStatus,
   isMockModeActive,
   generateTaskDescription,
   breakdownTask,
   generateProductivitySuggestions,
+  generateChatReply,
 };

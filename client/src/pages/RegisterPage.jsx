@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Layers, UserPlus } from 'lucide-react';
+import { UserPlus } from 'lucide-react';
+import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { getApiErrorMessage } from '../services/api';
+import { GooglePasswordSetupModal } from '../components/common/GooglePasswordSetupModal';
 
 export const RegisterPage = () => {
-  const { register } = useAuth();
+  const { register, loginWithGoogle } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -16,6 +18,7 @@ export const RegisterPage = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -54,12 +57,39 @@ export const RegisterPage = () => {
     }
   };
 
+  const handleGoogleSuccess = async (credentialResponse) => {
+    setError('');
+    try {
+      const { isNewUser } = await loginWithGoogle(credentialResponse.credential);
+      if (isNewUser) {
+        setShowPasswordModal(true);
+      } else {
+        toast.success('Welcome back!');
+        navigate('/dashboard', { replace: true });
+      }
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Google sign-up failed.'));
+    }
+  };
+
   return (
     <div className="auth-page">
+      {showPasswordModal && (
+        <GooglePasswordSetupModal
+          onComplete={() => {
+            setShowPasswordModal(false);
+            navigate('/dashboard', { replace: true });
+          }}
+        />
+      )}
+
       <div className="auth-card">
         <div className="auth-header">
-          <span className="brand-icon" style={{ width: 42, height: 42 }}>
-            <Layers size={22} />
+          <span className="brand-icon" style={{ width: 46, height: 46, margin: '0 auto' }}>
+            <img
+              src="https://i.pinimg.com/1200x/a4/d0/62/a4d06255a42465b02f83285b54527f12.jpg"
+              alt="TaskFlow AI Logo"
+            />
           </span>
           <h1>Create your account</h1>
           <p>Start organizing your tasks with AI-assisted planning.</p>
@@ -141,6 +171,19 @@ export const RegisterPage = () => {
             <span>{submitting ? 'Creating account...' : 'Create Account'}</span>
           </button>
         </form>
+
+        <div className="auth-divider">or sign up with</div>
+
+        <div className="google-btn-wrapper">
+          <GoogleLogin
+            onSuccess={handleGoogleSuccess}
+            onError={() => setError('Google sign-up was cancelled or failed.')}
+            text="signup_with"
+            shape="pill"
+            theme="outline"
+            width="340"
+          />
+        </div>
 
         <p style={{ textAlign: 'center', margin: '20px 0 0', fontSize: '0.88rem', color: 'var(--color-text-secondary)' }}>
           Already have an account?{' '}

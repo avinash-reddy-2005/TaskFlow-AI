@@ -316,6 +316,14 @@ const updateTaskStatus = async (req, res, next) => {
       });
     }
 
+    if (Array.isArray(task.subtasks) && task.subtasks.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message:
+          'Task status is automatically synchronized with its subtasks. Update subtasks to change status.',
+      });
+    }
+
     task.status = req.body.status;
     await task.save();
     await task.populate('category', 'name color');

@@ -15,15 +15,33 @@ import { BarChart3 } from 'lucide-react';
 import { EmptyState } from '../common/EmptyState';
 
 const STATUS_COLORS = {
-  Pending: '#94a3b8',
-  'In Progress': '#4f46e5',
-  Completed: '#059669',
+  Pending: '#69818D',
+  'In Progress': '#2D4A53',
+  Completed: '#15803d',
 };
 
 const PRIORITY_COLORS = {
-  High: '#dc2626',
-  Medium: '#d97706',
-  Low: '#0284c7',
+  High: '#b91c1c',
+  Medium: '#b45309',
+  Low: '#2D4A53',
+};
+
+const CATEGORY_FALLBACK_COLORS = [
+  '#132E35',
+  '#2D4A53',
+  '#69818D',
+  '#5A636A',
+  '#0D1F23',
+];
+
+const SOFT_TOOLTIP_STYLE = {
+  backgroundColor: '#ECEEEF',
+  border: '1px solid rgba(255, 255, 255, 0.75)',
+  borderRadius: '14px',
+  boxShadow: '6px 6px 12px rgba(175, 179, 183, 0.85), -6px -6px 12px #FFFFFF',
+  color: '#0D1F23',
+  fontSize: '0.85rem',
+  fontWeight: 500,
 };
 
 export const DashboardCharts = ({ stats }) => {
@@ -59,13 +77,26 @@ export const DashboardCharts = ({ stats }) => {
         <div style={{ width: '100%', height: 240 }}>
           <ResponsiveContainer>
             <BarChart data={weeklyData} margin={{ top: 6, right: 10, left: -18, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748b' }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#64748b' }} />
-              <Tooltip />
-              <Legend />
-              <Bar dataKey="created" name="Created" fill="#94a3b8" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="completed" name="Completed" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(175, 179, 183, 0.45)" vertical={false} />
+              <XAxis
+                dataKey="label"
+                tick={{ fontSize: 12, fill: '#5A636A' }}
+                axisLine={{ stroke: '#AFB3B7' }}
+                tickLine={false}
+              />
+              <YAxis
+                allowDecimals={false}
+                tick={{ fontSize: 12, fill: '#5A636A' }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <Tooltip
+                contentStyle={SOFT_TOOLTIP_STYLE}
+                cursor={{ fill: 'rgba(105, 129, 141, 0.1)' }}
+              />
+              <Legend wrapperStyle={{ fontSize: '0.84rem', color: '#2D4A53' }} />
+              <Bar dataKey="created" name="Created" fill="#69818D" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="completed" name="Completed" fill="#132E35" radius={[6, 6, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -90,17 +121,19 @@ export const DashboardCharts = ({ stats }) => {
                 cy="50%"
                 innerRadius={52}
                 outerRadius={82}
-                paddingAngle={3}
+                paddingAngle={4}
+                stroke="#ECEEEF"
+                strokeWidth={2}
               >
                 {statusData.map((entry) => (
                   <Cell
                     key={entry.status}
-                    fill={STATUS_COLORS[entry.status] || '#64748b'}
+                    fill={STATUS_COLORS[entry.status] || '#5A636A'}
                   />
                 ))}
               </Pie>
-              <Tooltip />
-              <Legend />
+              <Tooltip contentStyle={SOFT_TOOLTIP_STYLE} />
+              <Legend wrapperStyle={{ fontSize: '0.84rem', color: '#2D4A53' }} />
             </PieChart>
           </ResponsiveContainer>
         </div>
@@ -117,15 +150,28 @@ export const DashboardCharts = ({ stats }) => {
         <div style={{ width: '100%', height: 230 }}>
           <ResponsiveContainer>
             <BarChart data={priorityData} margin={{ top: 6, right: 10, left: -18, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="priority" tick={{ fontSize: 12, fill: '#64748b' }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#64748b' }} />
-              <Tooltip />
-              <Bar dataKey="count" name="Tasks" radius={[5, 5, 0, 0]}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(175, 179, 183, 0.45)" vertical={false} />
+              <XAxis
+                dataKey="priority"
+                tick={{ fontSize: 12, fill: '#5A636A' }}
+                axisLine={{ stroke: '#AFB3B7' }}
+                tickLine={false}
+              />
+              <YAxis
+                allowDecimals={false}
+                tick={{ fontSize: 12, fill: '#5A636A' }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <Tooltip
+                contentStyle={SOFT_TOOLTIP_STYLE}
+                cursor={{ fill: 'rgba(105, 129, 141, 0.1)' }}
+              />
+              <Bar dataKey="count" name="Tasks" radius={[6, 6, 0, 0]}>
                 {priorityData.map((entry) => (
                   <Cell
                     key={entry.priority}
-                    fill={PRIORITY_COLORS[entry.priority] || '#4f46e5'}
+                    fill={PRIORITY_COLORS[entry.priority] || '#132E35'}
                   />
                 ))}
               </Bar>
@@ -145,13 +191,32 @@ export const DashboardCharts = ({ stats }) => {
         <div style={{ width: '100%', height: 230 }}>
           <ResponsiveContainer>
             <BarChart data={categoryData} margin={{ top: 6, right: 10, left: -18, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="name" tick={{ fontSize: 12, fill: '#64748b' }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#64748b' }} />
-              <Tooltip />
-              <Bar dataKey="count" name="Tasks" radius={[5, 5, 0, 0]}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(175, 179, 183, 0.45)" vertical={false} />
+              <XAxis
+                dataKey="name"
+                tick={{ fontSize: 12, fill: '#5A636A' }}
+                axisLine={{ stroke: '#AFB3B7' }}
+                tickLine={false}
+              />
+              <YAxis
+                allowDecimals={false}
+                tick={{ fontSize: 12, fill: '#5A636A' }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <Tooltip
+                contentStyle={SOFT_TOOLTIP_STYLE}
+                cursor={{ fill: 'rgba(105, 129, 141, 0.1)' }}
+              />
+              <Bar dataKey="count" name="Tasks" radius={[6, 6, 0, 0]}>
                 {categoryData.map((entry, idx) => (
-                  <Cell key={entry.name || idx} fill={entry.color || '#6366f1'} />
+                  <Cell
+                    key={entry.name || idx}
+                    fill={
+                      entry.color ||
+                      CATEGORY_FALLBACK_COLORS[idx % CATEGORY_FALLBACK_COLORS.length]
+                    }
+                  />
                 ))}
               </Bar>
             </BarChart>

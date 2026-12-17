@@ -1,5 +1,6 @@
 const Category = require('../models/Category');
 const { Task } = require('../models/Task');
+const { seedDefaultCategoriesForUser } = require('../services/categorySeedService');
 
 const createCategory = async (req, res, next) => {
   try {
@@ -40,6 +41,11 @@ const createCategory = async (req, res, next) => {
 
 const getCategories = async (req, res, next) => {
   try {
+    if (!req.user.defaultCategoriesSeeded) {
+      await seedDefaultCategoriesForUser(req.user._id);
+      req.user.defaultCategoriesSeeded = true;
+    }
+
     const categories = await Category.find({ user: req.user._id }).sort({ name: 1 });
 
     const counts = await Task.aggregate([

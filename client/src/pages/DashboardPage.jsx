@@ -59,6 +59,12 @@ export const DashboardPage = () => {
     loadDashboard();
   }, [loadDashboard]);
 
+  useEffect(() => {
+    const handler = () => loadDashboard();
+    window.addEventListener('tasks:updated', handler);
+    return () => window.removeEventListener('tasks:updated', handler);
+  }, [loadDashboard]);
+
   const handleGenerateSuggestions = async () => {
     setAiLoading(true);
     try {

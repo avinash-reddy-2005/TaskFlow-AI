@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useCallback } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   CheckSquare,
@@ -10,23 +10,23 @@ import {
   Menu,
   X,
   Plus,
-  Layers,
-} from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
-import { useToast } from '../../context/ToastContext';
-import { categoryService } from '../../services/categoryService';
-import { getInitials } from '../../utils/formatters';
+} from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/ToastContext";
+import { categoryService } from "../../services/categoryService";
+import { getInitials } from "../../utils/formatters";
+import { GooglePasswordSetupModal } from "../common/GooglePasswordSetupModal";
 
 const PAGE_TITLES = {
-  '/dashboard': 'Dashboard',
-  '/tasks': 'My Tasks',
-  '/categories': 'Categories',
-  '/ai-assistant': 'AI Assistant',
-  '/profile': 'Profile',
+  "/dashboard": "Dashboard",
+  "/tasks": "My Tasks",
+  "/categories": "Categories",
+  "/ai-assistant": "AI Assistant",
+  "/profile": "Profile",
 };
 
 export const AppLayout = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, needsPasswordSetup, clearPasswordSetup } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -48,8 +48,8 @@ export const AppLayout = () => {
 
   useEffect(() => {
     const handler = () => loadSidebarCategories();
-    window.addEventListener('categories:updated', handler);
-    return () => window.removeEventListener('categories:updated', handler);
+    window.addEventListener("categories:updated", handler);
+    return () => window.removeEventListener("categories:updated", handler);
   }, [loadSidebarCategories]);
 
   useEffect(() => {
@@ -58,25 +58,36 @@ export const AppLayout = () => {
 
   const handleLogout = async () => {
     await logout();
-    toast.info('You have been logged out.');
-    navigate('/login');
+    toast.info("You have been logged out.");
+    navigate("/login");
   };
 
-  const pageTitle = PAGE_TITLES[location.pathname] || 'TaskFlow AI';
+  const pageTitle = PAGE_TITLES[location.pathname] || "TaskFlow AI";
 
   return (
     <div className="app-shell">
+      {needsPasswordSetup && (
+        <GooglePasswordSetupModal onComplete={clearPasswordSetup} />
+      )}
+
       <div
-        className={`sidebar-backdrop ${sidebarOpen ? 'open' : ''}`}
+        className={`sidebar-backdrop ${sidebarOpen ? "open" : ""}`}
         onClick={() => setSidebarOpen(false)}
       />
 
-      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Main navigation">
+      <aside
+        className={`sidebar ${sidebarOpen ? "open" : ""}`}
+        aria-label="Main navigation"
+      >
         <div className="sidebar-header">
           <NavLink to="/dashboard" className="brand">
             <span className="brand-icon">
-              <Layers size={18} />
+              <img
+                src="https://i.pinimg.com/1200x/a4/d0/62/a4d06255a42465b02f83285b54527f12.jpg"
+                alt="TaskFlow AI Logo"
+              />
             </span>
+
             <span>TaskFlow AI</span>
           </NavLink>
           <button
@@ -95,7 +106,9 @@ export const AppLayout = () => {
             <nav className="nav-list">
               <NavLink
                 to="/dashboard"
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                className={({ isActive }) =>
+                  `nav-link ${isActive ? "active" : ""}`
+                }
               >
                 <span className="nav-link-left">
                   <LayoutDashboard size={18} />
@@ -106,7 +119,7 @@ export const AppLayout = () => {
               <NavLink
                 to="/tasks"
                 className={({ isActive }) =>
-                  `nav-link ${isActive && !location.search ? 'active' : ''}`
+                  `nav-link ${isActive && !location.search ? "active" : ""}`
                 }
               >
                 <span className="nav-link-left">
@@ -117,7 +130,9 @@ export const AppLayout = () => {
 
               <NavLink
                 to="/categories"
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                className={({ isActive }) =>
+                  `nav-link ${isActive ? "active" : ""}`
+                }
               >
                 <span className="nav-link-left">
                   <FolderKanban size={18} />
@@ -127,7 +142,9 @@ export const AppLayout = () => {
 
               <NavLink
                 to="/ai-assistant"
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                className={({ isActive }) =>
+                  `nav-link ${isActive ? "active" : ""}`
+                }
               >
                 <span className="nav-link-left">
                   <Sparkles size={18} />
@@ -137,7 +154,9 @@ export const AppLayout = () => {
 
               <NavLink
                 to="/profile"
-                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                className={({ isActive }) =>
+                  `nav-link ${isActive ? "active" : ""}`
+                }
               >
                 <span className="nav-link-left">
                   <User size={18} />
@@ -150,14 +169,18 @@ export const AppLayout = () => {
           <div>
             <div
               className="nav-section-title"
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
             >
               <span>Categories</span>
               <button
                 type="button"
                 className="icon-btn"
                 style={{ width: 22, height: 22 }}
-                onClick={() => navigate('/categories')}
+                onClick={() => navigate("/categories")}
                 title="Manage categories"
                 aria-label="Manage categories"
               >
@@ -168,9 +191,9 @@ export const AppLayout = () => {
             {categories.length === 0 ? (
               <p
                 style={{
-                  margin: '4px 10px',
-                  fontSize: '0.8rem',
-                  color: 'var(--color-text-muted)',
+                  margin: "4px 10px",
+                  fontSize: "0.8rem",
+                  color: "var(--color-text-muted)",
                 }}
               >
                 No categories yet
@@ -179,13 +202,13 @@ export const AppLayout = () => {
               <div className="nav-list">
                 {categories.map((cat) => {
                   const isCatActive =
-                    location.pathname === '/tasks' &&
+                    location.pathname === "/tasks" &&
                     location.search.includes(`category=${cat._id}`);
                   return (
                     <button
                       key={cat._id}
                       type="button"
-                      className={`nav-link ${isCatActive ? 'active' : ''}`}
+                      className={`nav-link ${isCatActive ? "active" : ""}`}
                       onClick={() => navigate(`/tasks?category=${cat._id}`)}
                     >
                       <span className="nav-link-left">
@@ -193,8 +216,8 @@ export const AppLayout = () => {
                           style={{
                             width: 10,
                             height: 10,
-                            borderRadius: '50%',
-                            backgroundColor: cat.color || '#6366f1',
+                            borderRadius: "50%",
+                            backgroundColor: cat.color || "#2D4A53",
                             flexShrink: 0,
                           }}
                         />
@@ -237,7 +260,7 @@ export const AppLayout = () => {
             <button
               type="button"
               className="btn btn-primary btn-sm"
-              onClick={() => navigate('/tasks?new=1')}
+              onClick={() => navigate("/tasks?new=1")}
             >
               <Plus size={16} />
               <span>New Task</span>
@@ -245,7 +268,7 @@ export const AppLayout = () => {
 
             <NavLink to="/profile" className="user-pill" title={user?.email}>
               <span className="user-avatar">{getInitials(user?.name)}</span>
-              <span className="user-name-text">{user?.name || 'Account'}</span>
+              <span className="user-name-text">{user?.name || "Account"}</span>
             </NavLink>
           </div>
         </header>

@@ -4,6 +4,7 @@ import { Plus, Search, FilterX, CheckSquare, ChevronLeft, ChevronRight } from 'l
 import { taskService } from '../services/taskService';
 import { categoryService } from '../services/categoryService';
 import { getApiErrorMessage } from '../services/api';
+import { deriveStatusFromSubtasks } from '../utils/formatters';
 import { useToast } from '../context/ToastContext';
 import { useDebounce } from '../hooks/useDebounce';
 import { TaskCard } from '../components/tasks/TaskCard';
@@ -11,6 +12,7 @@ import { TaskFormModal } from '../components/tasks/TaskFormModal';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ListSkeleton } from '../components/common/Skeleton';
 import { EmptyState } from '../components/common/EmptyState';
+import { SoftSelect } from '../components/common/SoftSelect';
 
 export const TasksPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -128,6 +130,7 @@ export const TasksPage = () => {
       setFormModalOpen(false);
       setEditingTask(null);
       window.dispatchEvent(new Event('categories:updated'));
+      window.dispatchEvent(new Event('tasks:updated'));
       await loadTasks();
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to save task.'));
@@ -140,6 +143,7 @@ export const TasksPage = () => {
     try {
       const updated = await taskService.updateStatus(taskId, newStatus);
       setTasks((prev) => prev.map((t) => (t._id === taskId ? updated : t)));
+      window.dispatchEvent(new Event('tasks:updated'));
       toast.success(`Status updated to ${newStatus}`);
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to update status.'));
@@ -147,10 +151,27 @@ export const TasksPage = () => {
   };
 
   const handleToggleSubtask = async (taskId, subtaskId, completed) => {
+    const previousTasks = tasks;
+    setTasks((prev) =>
+      prev.map((t) => {
+        if (t._id !== taskId) return t;
+        const nextSubs = (t.subtasks || []).map((s) =>
+          s._id === subtaskId ? { ...s, completed } : s
+        );
+        return {
+          ...t,
+          subtasks: nextSubs,
+          status: deriveStatusFromSubtasks(nextSubs, t.status),
+        };
+      })
+    );
+
     try {
       const updated = await taskService.updateSubtask(taskId, subtaskId, { completed });
       setTasks((prev) => prev.map((t) => (t._id === taskId ? updated : t)));
+      window.dispatchEvent(new Event('tasks:updated'));
     } catch (err) {
+      setTasks(previousTasks);
       toast.error(getApiErrorMessage(err, 'Failed to update subtask.'));
     }
   };
@@ -159,6 +180,7 @@ export const TasksPage = () => {
     try {
       const updated = await taskService.addSubtask(taskId, { title });
       setTasks((prev) => prev.map((t) => (t._id === taskId ? updated : t)));
+      window.dispatchEvent(new Event('tasks:updated'));
       toast.success('Subtask added.');
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to add subtask.'));
@@ -169,6 +191,7 @@ export const TasksPage = () => {
     try {
       const updated = await taskService.deleteSubtask(taskId, subtaskId);
       setTasks((prev) => prev.map((t) => (t._id === taskId ? updated : t)));
+      window.dispatchEvent(new Event('tasks:updated'));
       toast.info('Subtask removed.');
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to delete subtask.'));
@@ -183,6 +206,7 @@ export const TasksPage = () => {
       toast.success('Task deleted.');
       setDeletingTask(null);
       window.dispatchEvent(new Event('categories:updated'));
+      window.dispatchEvent(new Event('tasks:updated'));
       await loadTasks();
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to delete task.'));
@@ -217,11 +241,11 @@ export const TasksPage = () => {
           </button>
         </div>
 
-        {/* Search & Filter Controls */}
+        {/* Search & Soft UI Filter Controls */}
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
             gap: 10,
           }}
         >
@@ -250,88 +274,93 @@ export const TasksPage = () => {
             />
           </div>
 
-          <select
-            className="select"
-            aria-label="Filter by status"
+          <SoftSelect
             value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
+            onChange={(val) => {
+              setStatusFilter(val);
               setPage(1);
             }}
-          >
-            <option value="">All Statuses</option>
-            <option value="Pending">Pending</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Completed">Completed</option>
-          </select>
+            ariaLabel="Filter by status"
+            placeholder="All Statuses"
+            options={[
+              { value: '', label: 'All Statuses' },
+              { value: 'Pending', label: 'Pending' },
+              { value: 'In Progress', label: 'In Progress' },
+              { value: 'Completed', label: 'Completed' },
+            ]}
+          />
 
-          <select
-            className="select"
-            aria-label="Filter by priority"
+          <SoftSelect
             value={priorityFilter}
-            onChange={(e) => {
-              setPriorityFilter(e.target.value);
+            onChange={(val) => {
+              setPriorityFilter(val);
               setPage(1);
             }}
-          >
-            <option value="">All Priorities</option>
-            <option value="High">High</option>
-            <option value="Medium">Medium</option>
-            <option value="Low">Low</option>
-          </select>
+            ariaLabel="Filter by priority"
+            placeholder="All Priorities"
+            options={[
+              { value: '', label: 'All Priorities' },
+              { value: 'High', label: 'High', color: '#b91c1c' },
+              { value: 'Medium', label: 'Medium', color: '#b45309' },
+              { value: 'Low', label: 'Low', color: '#2D4A53' },
+            ]}
+          />
 
-          <select
-            className="select"
-            aria-label="Filter by category"
+          <SoftSelect
             value={categoryFilter}
-            onChange={(e) => {
-              setCategoryFilter(e.target.value);
+            onChange={(val) => {
+              setCategoryFilter(val);
               setPage(1);
             }}
-          >
-            <option value="">All Categories</option>
-            <option value="unassigned">Uncategorized</option>
-            {categories.map((cat) => (
-              <option key={cat._id} value={cat._id}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
+            ariaLabel="Filter by category"
+            placeholder="All Categories"
+            options={[
+              { value: '', label: 'All Categories' },
+              { value: 'unassigned', label: 'Uncategorized' },
+              ...categories.map((cat) => ({
+                value: cat._id,
+                label: cat.name,
+                color: cat.color || '#2D4A53',
+              })),
+            ]}
+          />
 
-          <select
-            className="select"
-            aria-label="Filter by deadline"
+          <SoftSelect
             value={deadlineFilter}
-            onChange={(e) => {
-              setDeadlineFilter(e.target.value);
+            onChange={(val) => {
+              setDeadlineFilter(val);
               setPage(1);
             }}
-          >
-            <option value="">Any Deadline</option>
-            <option value="overdue">Overdue</option>
-            <option value="today">Due Today</option>
-            <option value="upcoming">Next 7 Days</option>
-            <option value="none">No Deadline</option>
-          </select>
+            ariaLabel="Filter by deadline"
+            placeholder="Any Deadline"
+            options={[
+              { value: '', label: 'Any Deadline' },
+              { value: 'overdue', label: 'Overdue' },
+              { value: 'today', label: 'Due Today' },
+              { value: 'upcoming', label: 'Next 7 Days' },
+              { value: 'none', label: 'No Deadline' },
+            ]}
+          />
 
-          <select
-            className="select"
-            aria-label="Sort tasks"
+          <SoftSelect
             value={`${sortBy}:${order}`}
-            onChange={(e) => {
-              const [field, dir] = e.target.value.split(':');
+            onChange={(val) => {
+              const [field, dir] = val.split(':');
               setSortBy(field);
               setOrder(dir);
               setPage(1);
             }}
-          >
-            <option value="createdAt:desc">Newest First</option>
-            <option value="createdAt:asc">Oldest First</option>
-            <option value="deadline:asc">Deadline (Earliest)</option>
-            <option value="deadline:desc">Deadline (Latest)</option>
-            <option value="priority:desc">Priority (High → Low)</option>
-            <option value="priority:asc">Priority (Low → High)</option>
-          </select>
+            ariaLabel="Sort tasks"
+            placeholder="Newest First"
+            options={[
+              { value: 'createdAt:desc', label: 'Newest First' },
+              { value: 'createdAt:asc', label: 'Oldest First' },
+              { value: 'deadline:asc', label: 'Deadline (Earliest)' },
+              { value: 'deadline:desc', label: 'Deadline (Latest)' },
+              { value: 'priority:desc', label: 'Priority (High → Low)' },
+              { value: 'priority:asc', label: 'Priority (Low → High)' },
+            ]}
+          />
         </div>
 
         {hasActiveFilters && (

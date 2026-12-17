@@ -114,4 +114,81 @@ describe('AI API (/api/ai)', () => {
     expect(rateRes.status).toBe(429);
     expect(rateRes.body.success).toBe(false);
   });
+
+  it('supports AI chat conversations CRUD, streaming SSE, regeneration, task suggestions, and user isolation', async () => {
+    config.aiMode = 'mock';
+    config.groqApiKey = '';
+
+    const userA = await registerAndGetAgent({ email: 'chata@example.com' });
+    const userB = await registerAndGetAgent({ email: 'chatb@example.com' });
+
+    // Send initial chat message (creates conversation automatically)
+    const chatRes = await userA.agent
+      .post('/api/ai/chat')
+      .set('X-CSRF-Token', userA.csrfToken)
+      .send({ message: 'Create a task for preparing my interview' });
+
+    expect(chatRes.status).toBe(200);
+    const convId = chatRes.body.data.conversation._id;
+    expect(chatRes.body.data.conversation.messages).toHaveLength(2);
+    expect(chatRes.body.data.assistantMessage.suggestedTasks.length).toBeGreaterThan(0);
+
+    // SSE streaming chat on the same conversation
+    const streamRes = await userA.agent
+      .post('/api/ai/chat?stream=true')
+      .set('X-CSRF-Token', userA.csrfToken)
+      .send({ conversationId: convId, message: 'Summarize my current productivity' });
+    expect(streamRes.status).toBe(200);
+    expect(streamRes.headers['content-type']).toContain('text/event-stream');
+    expect(streamRes.text).toContain('"type":"delta"');
+    expect(streamRes.text).toContain('"type":"done"');
+
+    // Rename conversation
+    const renameRes = await userA.agent
+      .patch(`/api/ai/conversations/${convId}`)
+      .set('X-CSRF-Token', userA.csrfToken)
+      .send({ title: 'Interview Prep Chat' });
+    expect(renameRes.status).toBe(200);
+    expect(renameRes.body.data.conversation.title).toBe('Interview Prep Chat');
+
+    // Search conversations
+    const searchRes = await userA.agent.get('/api/ai/conversations?search=Interview');
+    expect(searchRes.status).toBe(200);
+    expect(searchRes.body.data.conversations).toHaveLength(1);
+
+    // Regenerate last assistant message
+    const regenRes = await userA.agent
+      .post('/api/ai/chat')
+      .set('X-CSRF-Token', userA.csrfToken)
+      .send({ conversationId: convId, regenerate: true });
+    expect(regenRes.status).toBe(200);
+    expect(regenRes.body.data.conversation.messages).toHaveLength(4);
+
+    // User B cannot read, rename, chat in, or delete User A's conversation
+    const readByB = await userB.agent.get(`/api/ai/conversations/${convId}`);
+    expect(readByB.status).toBe(404);
+    const chatByB = await userB.agent
+      .post('/api/ai/chat')
+      .set('X-CSRF-Token', userB.csrfToken)
+      .send({ conversationId: convId, message: 'Hi' });
+    expect(chatByB.status).toBe(404);
+
+    // Delete conversation
+    const delRes = await userA.agent
+      .delete(`/api/ai/conversations/${convId}`)
+      .set('X-CSRF-Token', userA.csrfToken);
+    expect(delRes.status).toBe(200);
+
+    // Clear all conversations
+    await userA.agent
+      .post('/api/ai/chat')
+      .set('X-CSRF-Token', userA.csrfToken)
+      .send({ message: 'Quick hello' });
+    const clearRes = await userA.agent
+      .delete('/api/ai/conversations')
+      .set('X-CSRF-Token', userA.csrfToken);
+    expect(clearRes.status).toBe(200);
+    const afterClear = await userA.agent.get('/api/ai/conversations');
+    expect(afterClear.body.data.conversations).toHaveLength(0);
+  });
 });

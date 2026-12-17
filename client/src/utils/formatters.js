@@ -51,3 +51,17 @@ export const getInitials = (name = '') => {
   if (parts.length === 1) return parts[0][0].toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 };
+
+export const deriveStatusFromSubtasks = (subtasks = [], fallbackStatus = 'Pending') => {
+  if (!Array.isArray(subtasks) || subtasks.length === 0) {
+    return fallbackStatus || 'Pending';
+  }
+  const completedCount = subtasks.filter((item) => Boolean(item && item.completed)).length;
+  if (completedCount === subtasks.length) {
+    return 'Completed';
+  }
+  if (completedCount > 0) {
+    return 'In Progress';
+  }
+  return 'Pending';
+};

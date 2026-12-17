@@ -15,6 +15,8 @@ const readCsrfFromCookie = () => {
   return match ? decodeURIComponent(match[1]) : '';
 };
 
+export const getCsrfToken = () => csrfTokenMemory || readCsrfFromCookie();
+
 const api = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,

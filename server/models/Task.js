@@ -1,4 +1,8 @@
 const mongoose = require('mongoose');
+const {
+  calculateSubtaskProgress,
+  deriveTaskStatusFromSubtasks,
+} = require('../utils/taskStatusSync');
 
 const PRIORITIES = ['Low', 'Medium', 'High'];
 const STATUSES = ['Pending', 'In Progress', 'Completed'];
@@ -87,25 +91,18 @@ const taskSchema = new mongoose.Schema(
 );
 
 taskSchema.virtual('subtaskProgress').get(function getSubtaskProgress() {
-  const total = this.subtasks ? this.subtasks.length : 0;
-  if (total === 0) {
-    return { total: 0, completed: 0, percentage: 0 };
-  }
-  const completed = this.subtasks.filter((item) => item.completed).length;
-  return {
-    total,
-    completed,
-    percentage: Math.round((completed / total) * 100),
-  };
+  return calculateSubtaskProgress(this.subtasks);
 });
 
-taskSchema.pre('save', function syncCompletedAt(next) {
-  if (this.isModified('status')) {
-    if (this.status === 'Completed' && !this.completedAt) {
-      this.completedAt = new Date();
-    } else if (this.status !== 'Completed') {
-      this.completedAt = null;
-    }
+taskSchema.pre('save', function syncSubtasksAndCompletedAt(next) {
+  if (Array.isArray(this.subtasks) && this.subtasks.length > 0) {
+    this.status = deriveTaskStatusFromSubtasks(this.subtasks, this.status);
+  }
+
+  if (this.status === 'Completed' && !this.completedAt) {
+    this.completedAt = new Date();
+  } else if (this.status !== 'Completed') {
+    this.completedAt = null;
   }
   next();
 });

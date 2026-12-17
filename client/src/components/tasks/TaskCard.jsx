@@ -121,8 +121,20 @@ export const TaskCard = ({
             className="select"
             aria-label={`Change status for ${task.title}`}
             value={task.status}
+            disabled={totalSubs > 0}
+            title={
+              totalSubs > 0
+                ? 'Status is automatically synchronized with subtasks'
+                : 'Change task status'
+            }
             onChange={(e) => onStatusChange(task._id, e.target.value)}
-            style={{ width: 'auto', padding: '5px 10px', fontSize: '0.82rem' }}
+            style={{
+              width: 'auto',
+              padding: '5px 10px',
+              fontSize: '0.82rem',
+              opacity: totalSubs > 0 ? 0.75 : 1,
+              cursor: totalSubs > 0 ? 'not-allowed' : 'pointer',
+            }}
           >
             <option value="Pending">Pending</option>
             <option value="In Progress">In Progress</option>

@@ -1,4 +1,4 @@
-const { body } = require('express-validator');
+const { body, param } = require('express-validator');
 
 const generateDescriptionRules = [
   body('title')
@@ -44,8 +44,65 @@ const productivitySuggestionsRules = [
     .withMessage('Focus must not exceed 120 characters'),
 ];
 
+const conversationIdParamRules = [
+  param('id').isMongoId().withMessage('Invalid conversation ID'),
+];
+
+const createConversationRules = [
+  body('title')
+    .optional()
+    .trim()
+    .notEmpty()
+    .withMessage('Conversation title cannot be empty')
+    .isLength({ max: 120 })
+    .withMessage('Conversation title must not exceed 120 characters'),
+];
+
+const renameConversationRules = [
+  ...conversationIdParamRules,
+  body('title')
+    .trim()
+    .notEmpty()
+    .withMessage('Conversation title is required')
+    .isLength({ max: 120 })
+    .withMessage('Conversation title must not exceed 120 characters'),
+];
+
+const chatRules = [
+  body('conversationId')
+    .optional({ nullable: true })
+    .custom((val) => {
+      if (val === null || val === '') return true;
+      return /^[a-f\d]{24}$/i.test(String(val));
+    })
+    .withMessage('Invalid conversation ID'),
+  body('regenerate')
+    .optional()
+    .isBoolean()
+    .withMessage('Regenerate flag must be a boolean'),
+  body('stream')
+    .optional()
+    .isBoolean()
+    .withMessage('Stream flag must be a boolean'),
+  body('message')
+    .custom((val, { req }) => {
+      if (req.body.regenerate === true) return true;
+      if (typeof val !== 'string' || !val.trim()) {
+        throw new Error('Message is required');
+      }
+      if (val.trim().length > 4000) {
+        throw new Error('Message must not exceed 4000 characters');
+      }
+      return true;
+    }),
+];
+
 module.exports = {
   generateDescriptionRules,
   breakdownTaskRules,
   productivitySuggestionsRules,
+  conversationIdParamRules,
+  createConversationRules,
+  renameConversationRules,
+  chatRules,
 };

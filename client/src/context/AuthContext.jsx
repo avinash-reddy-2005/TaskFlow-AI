@@ -6,6 +6,7 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [needsPasswordSetup, setNeedsPasswordSetup] = useState(false);
 
   const checkSession = useCallback(async () => {
     setLoading(true);
@@ -29,8 +30,26 @@ export const AuthProvider = ({ children }) => {
     return data.user;
   };
 
+  const loginWithGoogle = async (credential) => {
+    const data = await authService.googleLogin(credential);
+    setUser(data.user);
+    if (data.isNewUser) {
+      setNeedsPasswordSetup(true);
+    }
+    return {
+      user: data.user,
+      isNewUser: Boolean(data.isNewUser),
+    };
+  };
+
   const register = async (payload) => {
     const data = await authService.register(payload);
+    setUser(data.user);
+    return data.user;
+  };
+
+  const resetPassword = async (token, password) => {
+    const data = await authService.resetPassword(token, password);
     setUser(data.user);
     return data.user;
   };
@@ -40,6 +59,7 @@ export const AuthProvider = ({ children }) => {
       await authService.logout();
     } finally {
       setUser(null);
+      setNeedsPasswordSetup(false);
     }
   };
 
@@ -47,8 +67,12 @@ export const AuthProvider = ({ children }) => {
     user,
     loading,
     isAuthenticated: Boolean(user),
+    needsPasswordSetup,
+    clearPasswordSetup: () => setNeedsPasswordSetup(false),
     login,
+    loginWithGoogle,
     register,
+    resetPassword,
     logout,
     refreshUser: checkSession,
   };

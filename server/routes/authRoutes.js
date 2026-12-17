@@ -2,6 +2,10 @@ const express = require('express');
 const {
   register,
   login,
+  googleLogin,
+  forgotPassword,
+  resetPassword,
+  setPassword,
   logout,
   getMe,
   getCsrfToken,
@@ -17,6 +21,10 @@ const router = express.Router();
 router.get('/csrf-token', getCsrfToken);
 router.post('/register', authLimiter, registerRules, validateRequest, register);
 router.post('/login', authLimiter, loginRules, validateRequest, login);
+router.post('/google', authLimiter, googleLogin);
+router.post('/forgot-password', authLimiter, forgotPassword);
+router.post('/reset-password/:token', authLimiter, resetPassword);
+router.post('/set-password', protect, verifyCsrf, setPassword);
 router.post('/logout', verifyCsrf, logout);
 router.get('/me', protect, getMe);
 
