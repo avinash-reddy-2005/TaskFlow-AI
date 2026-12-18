@@ -1,31 +1,36 @@
 :root {
-  /* Light Theme Slate-Teal Surfaces */
-  --color-bg: #ECEEEF;
-  --color-surface: #ECEEEF;
-  --color-surface-muted: #E2E5E7;
-  --color-border: rgba(255, 255, 255, 0.72);
-  --color-border-strong: rgba(175, 179, 183, 0.85); /* #AFB3B7 */
+  /* Warm Ambient Background + Translucent Frosted Surfaces */
+  --color-bg: #e7e2da;
+  --color-surface: rgba(255, 255, 255, 0.65);
+  --color-surface-muted: rgba(243, 244, 246, 0.78);
+  --color-border: rgba(255, 255, 255, 0.85);
+  --color-border-strong: rgba(255, 255, 255, 0.95);
 
-  /* Deep Teal Typography */
-  --color-text: #0D1F23;
-  --color-text-secondary: #2D4A53;
-  --color-text-muted: #5A636A;
+  /* Deep Neutral & Periwinkle-Tinted Typography */
+  --color-text: #111827;
+  --color-text-secondary: #374151;
+  --color-text-muted: #6b7280;
 
-  /* Slate-Teal Brand Accents */
-  --color-primary: #132E35;
-  --color-primary-hover: #2D4A53;
-  --color-primary-soft: rgba(45, 74, 83, 0.12);
-  --color-primary-text: #132E35;
+  /* High-Contrast Obsidian & Periwinkle Aurora Accents */
+  --color-primary: #0a0a0a;
+  --color-primary-hover: #262626;
+  --color-primary-soft: rgba(114, 137, 255, 0.16);
+  --color-primary-text: #4f46e5;
 
-  /* Muted Semantic Status Colors (Harmonized with Slate-Teal) */
+  /* Aurora Glow & Glass Blur Tokens */
+  --aurora-glow: radial-gradient(circle at 85% 15%, rgba(114, 137, 255, 0.45) 0%, rgba(125, 211, 252, 0.3) 45%, transparent 75%);
+  --glass-blur: blur(20px);
+  --glass-blur-mobile: blur(12px);
+
+  /* Semantic Status Colors (Adapted for Glass Surfaces) */
   --color-success: #15803d;
-  --color-success-soft: rgba(21, 128, 61, 0.12);
+  --color-success-soft: rgba(21, 128, 61, 0.14);
   --color-warning: #b45309;
-  --color-warning-soft: rgba(180, 83, 9, 0.12);
+  --color-warning-soft: rgba(180, 83, 9, 0.14);
   --color-danger: #b91c1c;
-  --color-danger-soft: rgba(185, 28, 28, 0.12);
-  --color-info: #2D4A53;
-  --color-info-soft: rgba(105, 129, 141, 0.18); /* #69818D */
+  --color-danger-soft: rgba(185, 28, 28, 0.14);
+  --color-info: #4338ca;
+  --color-info-soft: rgba(114, 137, 255, 0.18);
 
   /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -34,21 +39,31 @@
   --sidebar-width: 260px;
   --topbar-height: 64px;
 
-  /* Softened Radii */
-  --radius-sm: 10px;
+  /* Rounded Floating Panel Radii */
+  --radius-sm: 12px;
   --radius-md: 16px;
-  --radius-lg: 22px;
+  --radius-lg: 24px;
   --radius-full: 9999px;
 
-  /* Soft UI Evolution Dual Shadows (#AFB3B7 cool slate shadow + #FFFFFF highlight) */
-  --shadow-xs: 3px 3px 6px rgba(175, 179, 183, 0.75), -3px -3px 6px #FFFFFF;
-  --shadow-sm: 5px 5px 10px rgba(175, 179, 183, 0.85), -5px -5px 10px #FFFFFF;
-  --shadow-md: 8px 8px 16px rgba(175, 179, 183, 0.9), -8px -8px 16px #FFFFFF;
-  --shadow-lg: 12px 12px 24px #AFB3B7, -12px -12px 24px #FFFFFF;
-  --shadow-inset: inset 4px 4px 8px rgba(175, 179, 183, 0.85), inset -4px -4px 8px #FFFFFF;
-  --shadow-inset-sm: inset 2px 2px 5px rgba(175, 179, 183, 0.8), inset -2px -2px 5px #FFFFFF;
+  /* Floating Glass Shadows (Replacing opaque Neumorphic shadows) */
+  --shadow-xs: 0 2px 6px rgba(17, 24, 39, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --shadow-sm: 0 6px 16px -4px rgba(17, 24, 39, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --shadow-md: 0 16px 32px -8px rgba(17, 24, 39, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-lg: 0 24px 48px -12px rgba(17, 24, 39, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --shadow-inset: inset 0 2px 5px rgba(17, 24, 39, 0.05), 0 1px 0 rgba(255, 255, 255, 0.8);
+  --shadow-inset-sm: inset 0 1px 3px rgba(17, 24, 39, 0.04), 0 1px 0 rgba(255, 255, 255, 0.75);
 
   /* Transitions */
   --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-base: 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Responsive Adjustments for Mobile Performance & Readability */
+@media (max-width: 768px) {
+  :root {
+    --color-surface: rgba(255, 255, 255, 0.82);
+    --color-surface-muted: rgba(243, 244, 246, 0.9);
+    --glass-blur: var(--glass-blur-mobile);
+    --radius-lg: 20px;
+  }
 }
